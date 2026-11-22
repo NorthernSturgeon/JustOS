@@ -152,7 +152,6 @@ UINT64 kaslr_finalize(boot_info_t *btinfo, KASLREntry *stack, UINT64 max_address
 		virt_start = p2v[i].value + ((i == size - 1 ? max_address : p2v[i+1].key) - p2v[i].key);
 		budget -= r_i;
 
-		p2v[i].value = virt_start | p2v[i].key;
 		v2p[i].key = p2v[i].value;
 		v2p[i].value = p2v[i].key;
 	}

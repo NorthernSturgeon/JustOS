@@ -2,7 +2,7 @@
 > Mini-library for parsing the config.
 
 ### File format
-The bootloader config is represented by a structure based on TSV (tab-separated values). The first column of a row holds the key, and all following columns in that row are values for that key. For readability, the file may be separated by blank lines. No other entries are allowed in the file. The parser correctly handles both LF and CRLF as line endings. Keys and values in the file cannot contain the characters: `\t`, `\n`, `\r`, `\0`.
+The bootloader config is represented by a structure based on TSV (tab-separated values). The first column of a row holds the key, and all following columns in that row are values for that key. For readability, the file may be separated by blank lines. All comments starts from `#` are ignored. The parser correctly handles both LF and CRLF as line endings. Keys and values in the file cannot contain the characters: `\t`, `\n`, `\r`, `\0`, `#`.
 
 ### Internal representation
 Given a pointer to the file buffer and its length, `tsv_init` converts the source file into a library-friendly format according to the following rules:
@@ -10,6 +10,7 @@ Given a pointer to the file buffer and its length, `tsv_init` converts the sourc
 	\t      -> \0
 	\n...\n -> \n
 	\n      -> \0\n
+	#...    -> [discarded]
 	\r      -> [discarded]
 	EOF     -> \n\r
 

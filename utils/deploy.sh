@@ -2,7 +2,7 @@
 
 source '../local.env'
 
-wants="bootldr/out/bootx64.efi kernel/out/kernel.elf kernel/out/xlibc.so"
+wants="bootldr/out/bootx64.efi kernel/out/kernel.elf kernel/out/klibc.so"
 
 data=($wants)
 

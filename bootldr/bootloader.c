@@ -22,6 +22,7 @@
 #include "lib/console.h"
 #include "e820.h"
 #include "tsv.h"
+#include <math.h>
 
 #undef DEBUG
 
@@ -351,13 +352,26 @@ static VOID load_splash(boot_info_t *boot_info, CHAR8* tsv, EFI_FILE_HANDLE root
 	FreePool(tmp);
 }
 
+static double sqrt_intrin(double x) {
+    double res;
+    __asm__ volatile (
+        "sqrtsd %1, %0"
+        : "=x" (res)
+        : "x" (x)
+    );
+    return res;
+}
+
+static double distance(double x1, double y1, double x2, double y2){
+	double dx = x2 - x1, dy = y2 - y1;
+	return sqrt_intrin(dx*dx + dy*dy);
+}
+
 /**
  Try to set requested screen resolution (tw x th)
  Fallback to native videomode if it's impossible
 */
-static VOID setup_video(boot_info_t *boot_info, INTN tw, INTN th){
-	Print(L"tw=%lld th=%lld\n", tw, th);
-
+static VOID setup_video(boot_info_t *boot_info, CHAR8* config_line){
 	//get videomode
 	EFI_GRAPHICS_OUTPUT_PROTOCOL *gop;
 	EFI_STATUS status = LibLocateProtocol(&gEfiGraphicsOutputProtocolGuid, (VOID**)&gop);
@@ -371,7 +385,7 @@ static VOID setup_video(boot_info_t *boot_info, INTN tw, INTN th){
 
 	status = uefi_call_wrapper(gop->QueryMode, 4, gop, (gop->Mode==NULL)?0:gop->Mode->Mode, &SizeOfInfo, &info);
 	nativeMode = gop->Mode->Mode;
-	if(EFI_ERROR(status)) {
+	if (EFI_ERROR(status)){
 		Fatality(LDR_DISPLAY, 0);
 	} else {
 		status = uefi_call_wrapper(gop->SetMode, 2, gop, nativeMode);
@@ -379,12 +393,45 @@ static VOID setup_video(boot_info_t *boot_info, INTN tw, INTN th){
 
 	UINTN numModes = gop->Mode->MaxMode;
 	Print(L"nativeMode: %d, numModes: %d\n", nativeMode, numModes);
-	for (UINT32 i=0; i < numModes; i++){
-		status = uefi_call_wrapper(gop->QueryMode, 4, gop, i, &SizeOfInfo, &info);
 
-		if (info->HorizontalResolution == tw && info->VerticalResolution == th){
-			status = uefi_call_wrapper(gop->SetMode, 2, gop, i);
+	CHAR8* type = config_line;
+	if (!strcmpa(type, "native")){
+		goto final;
+	} else {
+		config_line = tsv_next(config_line);
+		UINTN tw = tsv_parseint(config_line);
+		UINTN th = tsv_parseint(tsv_next(config_line));
+		Print(L"tw=%llu th=%llu\n", tw, th);
+
+		if (!strcmpa(type, "target")){
+			for (UINT32 i=0; i < numModes; i++){
+				status = uefi_call_wrapper(gop->QueryMode, 4, gop, i, &SizeOfInfo, &info);
+
+				if (info->HorizontalResolution == tw && info->VerticalResolution == th){
+					status = uefi_call_wrapper(gop->SetMode, 2, gop, i);
+					goto final;
+				}
+			}
+		} else if (!strcmpa(type, "relaxed")){
+			double nearest = +INFINITY;
+			UINT32 nearest_mode = 0;
+
+			for (UINT32 i=0; i < numModes; i++){
+				status = uefi_call_wrapper(gop->QueryMode, 4, gop, i, &SizeOfInfo, &info);
+
+				double dist = distance(info->HorizontalResolution, info->VerticalResolution, tw, th);
+				Print(L"mode %d dist %f\n", i, dist);
+				if (dist < nearest){
+					nearest = dist;
+					nearest_mode = i;
+				}
+			}
+
+			status = uefi_call_wrapper(gop->SetMode, 2, gop, nearest_mode);
+			status = uefi_call_wrapper(gop->QueryMode, 4, gop, nearest_mode, &SizeOfInfo, &info);
 			goto final;
+		} else {
+			Fatality(LDR_CFG, 5);
 		}
 	}
 
@@ -435,8 +482,7 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable){
 	// set videomode
 	setup_video(
 		boot_info,
-		tsv_parseint(tsv_search(tsv, "video", 1)),
-		tsv_parseint(tsv_search(tsv, "video", 2))
+		tsv_search(tsv, "video", 1)
 	);
 
 	kaslr_add((uint64_t)boot_info->vram);

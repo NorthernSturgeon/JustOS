@@ -11,9 +11,16 @@ The bootloader's life revolves around the [`boot_info`](structboot__info__t.html
 ### 2. Reading the config file
 The bootloader looks for the config file at <i>`\JUSTOS\justboot.tsv`</i>, loads it using the *\subpage tsvboot "TSV parser"*, and applies the settings:
 
-	video    width    height    #Requested screen resolution (in pixels)
-	stack    size               #Kernel stack size (bytes)
-	splash   path               #Path to splash (.bmp)
+	video    type    width    height    #Requested screen resolution (in pixels)
+	stack    size                       #Kernel stack size (bytes)
+	splash   path                       #Path to splash (.bmp)
+
+The *type* field determines exactly how the video mode will be selected:
+| value of field | behavior |
+| -------------- | -------- |
+| `native`       | Uses videomode setted at system launch (*width* and *height* are ignored) |
+| `target`       | Searches videomode with requested resolution, fallbacks to native if it not found |
+| `relaxed`      | Selects videomode with minimal euclidean distance to requested resolution |
 
 ### 3. Kernel loading and dynamic linking
 Config parsing continues. The bootloader **does not load the kernel into memory directly**: that is delegated to the *\subpage bootdl "dynamic linker"*. After the last one is initialized, the image path is passed to `dl_process`, which loads and processes the kernel and all its dependencies itself; once modules appear, it will be called for each of them. The dynamic linker finishes the work and returns *a list of all files loaded into memory* for later use.

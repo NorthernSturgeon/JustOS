@@ -1,4 +1,4 @@
-kernel	\JUSTOS\kernel.elf
-video	1600	900
-stack	32768
-splash	\JUSTOS\splash.bmp
+kernel	\JUSTOS\kernel.elf	# path to kernel image
+video	relaxed	1601	900	# requested videomode
+stack	32768	#			# kernel stack size (bytes)
+splash	\JUSTOS\splash.bmp	# path to splash screen (BMP)

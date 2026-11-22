@@ -19,15 +19,21 @@ TODO: documentation
 */
 CHAR8* tsv_init(CHAR8* file, UINTN filesz){
 	UINTN delta = 2;
+	BOOLEAN comment_flag = FALSE;
 	//Stage 1: calculation (optimized loop)
 	for (UINTN i = 0; i < filesz; i++){
 		if (file[i] == '\t') file[i] = '\0';
 		else if (file[i] == '\n'){
+			comment_flag = FALSE;
 			if (i < filesz-1 && file[i+1] == '\n') {
 				file[i] = '\r'; //goto r-case
 				goto r;
 			}
 			else delta++;
+		} else if (file[i] == '#' || comment_flag){
+			comment_flag = TRUE;
+			file[i] = '\r';
+			goto r;
 		} else if (file[i] == '\r') r: delta--;//r-case
 	}
 	if (file[filesz-1] != '\n') delta++;
@@ -93,6 +99,11 @@ CHAR8* tsv_next(CHAR8* base){
 INTN tsv_parseint(CHAR8* base){
 	if (!base){
 		Print(L"tsv_parseint: base=NULL!!!\n");
+		for(;;);
+	}
+
+	if (!*base){
+		Print(L"tsv_parseint: base is empty!!!\n");
 		for(;;);
 	}
 	INTN ret = 0;

@@ -14,10 +14,11 @@
 - [x] Optimization of ***strlen***
 - [ ] Implementation of ***aligned_malloc***, ***realloc***
 - [ ] С++ support
-- [ ] Approximate videomode setup
+- [x] Approximate videomode setup
 - [x] Correct processing of weak bindings
 - [x] New place for the *boot_info*
 - [x] *`bootloader.h`* - file for the main definitions
+- [x] Comments in BCF
 
 ***
 
