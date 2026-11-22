@@ -39,8 +39,10 @@ typedef struct __packed{
 	uint16_t width; //15
 	uint16_t height;
 	uint16_t format;
-	uint16_t ppl;
-	//16
+	uint16_t ppl; //16
+	KASLREntry *kaslr_v2p;
+	KASLREntry *kaslr_p2v;
+	size_t kaslr_len;
 } boot_info_t;
 
 extern const boot_info_t *boot_info;

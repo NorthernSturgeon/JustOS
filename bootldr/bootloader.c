@@ -14,6 +14,7 @@
 #include <efi/efi.h>
 #include <efi/efilib.h>
 
+#include "kaslr.h"
 #include "bootloader.h"
 #include "elf.h"
 #include "ldrerr.h"
@@ -21,64 +22,7 @@
 #include "lib/console.h"
 #include "e820.h"
 #include "tsv.h"
-#include "dynlink.h"
 
-/** \brief virtual address structure at address translation on x86-64 */
-typedef union{
-	UINT64 addr;
-	struct{
-		UINT64 offset:12;
-		UINT64 pt:9;
-		UINT64 pd:9;
-		UINT64 pdt:9;
-		UINT64 pml4:9;
-		UINT64 rsv:16;
-	} f;
-} virt_addr_t;
-
-/** \brief structure of entry in page tables (according to the Intel SDM) */
-typedef union{
-	UINT64 value;
-	struct{
-		UINT64 p:1;
-		UINT64 rw:1;
-		UINT64 us:1;
-		UINT64 pwt:1;
-		UINT64 pcd:1;
-		UINT64 a:1;
-		UINT64 d:1;
-		UINT64 pat:1;
-		UINT64 g:1;
-		UINT64 ign:2;
-		UINT64 r:1;
-		UINT64 addr:36;
-		UINT64 rsv:15;
-		UINT64 xd:1;
-	} f;
-} page_entry_t;
-
-/** \brief boot information structure for the JustOS kernel */
-typedef struct __attribute__((__packed__)){
-	VOID *rtsvcs; ///< pointer to the EfiRuntimeServices
-	VOID *acpi_rdsp; ///< pointer to the RSDP
-	VOID *stack; ///< pointer to the top of the stack
-	UINT64 stack_size; ///< size of the kernel stack (bytes)
-	UINT64 kernel_size; ///< size of the kernel image (bytes)
-	page_entry_t *ptzone; ///< pointer to page tables=CR3 at kernel start
-	UINT64 ptzone_size; ///< total size of page tables
-	e820_entry_t *mmap; ///< pointer to E820 memory map
-	UINT64 mmap_len; ///< count of entries in the memory map
-	loaded_file *files; ///< pointer to an array of `loaded_file` descriptors
-	size_t files_cnt; ///< count of the descriptors
-	void* splash; ///< pointer to a splash image
-	size_t splash_size; ///< size of the splash image (bytes)
-	VOID *vram; ///< pointer to a framebuffer
-	UINT64 vram_size; ///< size of the framebuffer (bytes)
-	UINT16 width;
-	UINT16 height;
-	UINT16 format; ///< EFI_GRAPHICS_PIXEL_FORMAT
-	UINT16 ppl; ///< scanline of the framebuffer
-} boot_info_t;
 #undef DEBUG
 
 // [start_kernel]
@@ -213,13 +157,15 @@ VOID FileDestructor(VOID* file, UINTN filesz){
 /**
  Preserve memory for the pages tables
 */
-static EFI_STATUS allocate_ptzone(boot_info_t *boot_info, EFI_MEMORY_DESCRIPTOR *mmap, UINTN num_entries, UINTN descsize){
+static UINT64 allocate_ptzone(boot_info_t *boot_info, EFI_MEMORY_DESCRIPTOR *mmap, UINTN num_entries, UINTN descsize){
 	UINT64 totalsize = TO_PAGES(boot_info->vram_size);
+	UINT64 max_address = (UINT64)boot_info->vram + (totalsize<<12);
 	for(UINT64 cur_entry=0;cur_entry<num_entries;cur_entry++){
 		EFI_MEMORY_DESCRIPTOR *desc = MMAP(cur_entry);
 		if (!VALID_DESC(desc)) continue;
 		if (desc->PhysicalStart == (EFI_PHYSICAL_ADDRESS)boot_info->vram) totalsize -= desc->NumberOfPages; //is VRAM described in efi memory map?
 		totalsize += desc->NumberOfPages;
+		if (desc->PhysicalStart + (desc->NumberOfPages<<12) > max_address) max_address = desc->PhysicalStart + (desc->NumberOfPages<<12);
 	}
 	Print(L"Total memory size: %llu\n", totalsize<<12);
 	//Print(L"PTZONE size: %llu\n", totalsize<<4);
@@ -240,7 +186,7 @@ static EFI_STATUS allocate_ptzone(boot_info_t *boot_info, EFI_MEMORY_DESCRIPTOR 
 		Print(L"success!\n");
 		boot_info->ptzone_size = totalsize>>8;
 	}
-	return status;
+	return max_address;
 }
 
 static VOID convert_mmap_to_e820(boot_info_t *boot_info, EFI_MEMORY_DESCRIPTOR *mmap, UINTN num_entries, UINTN descsize){
@@ -296,6 +242,7 @@ static VOID convert_mmap_to_e820(boot_info_t *boot_info, EFI_MEMORY_DESCRIPTOR *
 static VOID alloc_page(boot_info_t *boot_info, virt_addr_t vaddr, UINT64 *free_ptzonesz, BOOLEAN virtual, uint64_t attr){
 	page_entry_t *cur_pt, *prev_pt;
 	if (virtual) vaddr.addr = (UINT64)CONV_PTR(vaddr.addr);
+	
 	cur_pt = GET_PTE(boot_info->ptzone[vaddr.f.pml4].value); //get pdt from pml4
 	if (cur_pt == NULL) {
 		//pdt doesn't exists
@@ -316,8 +263,8 @@ static VOID alloc_page(boot_info_t *boot_info, virt_addr_t vaddr, UINT64 *free_p
 		cur_pt = boot_info->ptzone + (boot_info->ptzone_size - (*free_ptzonesz)--)*512; //create pt
 		prev_pt[vaddr.f.pd].value = SET_PTE(cur_pt, DFLT_PTE_ATTR); //set pt in pd
 	}
-	// TODO: virt_to_phys(vaddr.addr)
-	cur_pt[vaddr.f.pt].value = SET_PTE(vaddr.addr, attr); //set page in pt
+	UINT64 target = virtual ? (UINT64)virt_to_phys(vaddr.addr) : vaddr.addr;
+	cur_pt[vaddr.f.pt].value = SET_PTE(target, attr); //set page in pt
 }
 
 /**
@@ -336,16 +283,16 @@ static VOID setup_paging(boot_info_t *boot_info, EFI_MEMORY_DESCRIPTOR *mmap, UI
 	printf("1st startkernel page: %p\r\n", vaddr.addr);
 	printf("2nd startkernel page: %p\r\n", vaddr.addr+4096);
 	
-	alloc_page(boot_info, vaddr, &free_ptzonesz, FALSE, 3);
+	alloc_page(boot_info, vaddr, &free_ptzonesz, FALSE, DFLT_PTE_ATTR);
 	vaddr.addr += 4096;
-	alloc_page(boot_info, vaddr, &free_ptzonesz, FALSE, 3);
+	alloc_page(boot_info, vaddr, &free_ptzonesz, FALSE, DFLT_PTE_ATTR);
 	
 	for (
 		vaddr.addr = (UINT64)boot_info->vram;
 		vaddr.addr < (UINT64)boot_info->vram + boot_info->vram_size;
 		vaddr.addr += 4096
 	){
-		alloc_page(boot_info, vaddr, &free_ptzonesz, TRUE, 3);
+		alloc_page(boot_info, vaddr, &free_ptzonesz, TRUE, DFLT_PTE_ATTR);
 	}
 
 	for(cur_entry=0;cur_entry<num_entries;cur_entry++){
@@ -483,12 +430,17 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable){
 	CHAR8 *tsv = tsv_init(tsv_file, tsv_size);
 	FileDestructor(tsv_file, tsv_size);
 
+	kaslr_init();
+
 	// set videomode
 	setup_video(
 		boot_info,
 		tsv_parseint(tsv_search(tsv, "video", 1)),
 		tsv_parseint(tsv_search(tsv, "video", 2))
 	);
+
+	kaslr_add((uint64_t)boot_info->vram);
+	kaslr_add((uint64_t)boot_info->vram + (TO_PAGES(boot_info->vram_size)<<12));
 
 	// parse size of kernel's stack
 	boot_info->stack_size = tsv_parseint(tsv_search(tsv, "stack", 1));
@@ -517,18 +469,19 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable){
 
 	ALLOC_KPAGES(&boot_info->stack, TO_PAGES(boot_info->stack_size));
 	if (!boot_info->stack) Fatality(LDR_MEM, 9);
+
+	kaslr_add((uint64_t)boot_info->stack);
+	kaslr_add((uint64_t)boot_info->stack + (TO_PAGES(boot_info->stack_size)<<12));
+
 	register UINT64 stack = (UINT64)(boot_info->stack+boot_info->stack_size-sizeof(boot_info_t));
 
 	CopyMem((VOID*)stack, boot_info, sizeof(boot_info_t));
 	FreePool(boot_info);
 	boot_info = (VOID*)stack;
-	stack = (UINT64)CONV_PTR(stack);
+	stack &= UINT64_MAX^0xF;
 	
 	// get entry point of the kernel
 	UINT64 entry = ((Elf64_Ehdr*)kernel)->e_entry;
-
-	dl_fini(&boot_info->files, &boot_info->files_cnt);
-	boot_info->files = CONV_PTR(boot_info->files);
 
 	EFI_MEMORY_DESCRIPTOR *mmap;
 	UINTN mmapsize=1, mapkey, descsize, num_entries;
@@ -536,7 +489,11 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable){
 
 	// preserve memory for page tables
 	GetMMap(&mmap, &mmapsize, &mapkey, &descsize, &descver, &num_entries);
-	status = allocate_ptzone(boot_info, mmap, num_entries, descsize);
+	stack = kaslr_finalize(boot_info, (KASLREntry*)stack, allocate_ptzone(boot_info, mmap, num_entries, descsize));
+	stack &= UINT64_MAX^0xF;
+
+	dl_fini(&boot_info->files, &boot_info->files_cnt);
+	boot_info->files = CONV_PTR(boot_info->files);
 
 	#ifdef DEBUG
 	// print memory map
@@ -616,8 +573,6 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable){
 	// start kernel
 	if (entry < 0x1000) entry += 0x1000;
 
-	stack &= UINT64_MAX^0xF;
-
 	printf("boot_info: %p\r\n", boot_info);
 	printf("kernel: %p\r\n", CONV_PTR(kernel));
 	printf("e_entry: %p\r\n", entry);
@@ -640,7 +595,7 @@ EFI_STATUS efi_main(EFI_HANDLE ImageHandle, EFI_SYSTEM_TABLE *SystemTable){
 	asm volatile ("":::"memory");
 
 	start_kernel(CONV_PTR(boot_info), CONV_PTR(entry+kernel), \
-	(VOID*)stack, (VOID*)((UINT64)boot_info->ptzone&MAX_PHY_ADDR));
+	CONV_PTR(stack), virt_to_phys((UINT64)boot_info->ptzone));
 
 	//HOW??
 	return EFI_SUCCESS;

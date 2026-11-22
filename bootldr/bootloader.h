@@ -8,11 +8,76 @@
 #include <efi/efi.h>
 #include <efi/efilib.h>
 
+#include "e820.h"
+#include "dynlink.h"
+
+/** \brief virtual address structure at address translation on x86-64 */
+typedef union{
+	UINT64 addr;
+	struct{
+		UINT64 offset:12;
+		UINT64 pt:9;
+		UINT64 pd:9;
+		UINT64 pdt:9;
+		UINT64 pml4:9;
+		UINT64 rsv:16;
+	} f;
+} virt_addr_t;
+
+/** \brief structure of entry in page tables (according to the Intel SDM) */
+typedef union{
+	UINT64 value;
+	struct{
+		UINT64 p:1;
+		UINT64 rw:1;
+		UINT64 us:1;
+		UINT64 pwt:1;
+		UINT64 pcd:1;
+		UINT64 a:1;
+		UINT64 d:1;
+		UINT64 pat:1;
+		UINT64 g:1;
+		UINT64 ign:2;
+		UINT64 r:1;
+		UINT64 addr:36;
+		UINT64 rsv:15;
+		UINT64 xd:1;
+	} f;
+} page_entry_t;
+
+/** \brief boot information structure for the JustOS kernel */
+typedef struct __attribute__((__packed__)){
+	VOID *rtsvcs; ///< pointer to the EfiRuntimeServices
+	VOID *acpi_rdsp; ///< pointer to the RSDP
+	VOID *stack; ///< pointer to the top of the stack
+	UINT64 stack_size; ///< size of the kernel stack (bytes)
+	UINT64 kernel_size; ///< size of the kernel image (bytes)
+	page_entry_t *ptzone; ///< pointer to page tables=CR3 at kernel start
+	UINT64 ptzone_size; ///< total size of page tables
+	e820_entry_t *mmap; ///< pointer to E820 memory map
+	UINT64 mmap_len; ///< count of entries in the memory map
+	loaded_file *files; ///< pointer to an array of `loaded_file` descriptors
+	size_t files_cnt; ///< count of the descriptors
+	void* splash; ///< pointer to a splash image
+	size_t splash_size; ///< size of the splash image (bytes)
+	VOID *vram; ///< pointer to a framebuffer
+	UINT64 vram_size; ///< size of the framebuffer (bytes)
+	UINT16 width;
+	UINT16 height;
+	UINT16 format; ///< EFI_GRAPHICS_PIXEL_FORMAT
+	UINT16 ppl; ///< scanline of the framebuffer
+	void *kaslr_v2p;
+	void *kaslr_p2v;
+	UINT64 kaslr_len;
+} boot_info_t;
+
 //#define ErrorCheck(actual, expected, msg) if(actual != expected) {Print(msg);return actual;}
 
 //#define CONV_PTR(p) ((VOID*)(((UINT64)(p))|(0xffff8ull<<44)))
 //                                          6456484032241608
-#define CONV_PTR(p) (void*)(((UINT64)(p))|0xffff800000000000ull)
+extern VOID* virt_to_phys(UINT64 p);
+extern VOID* phys_to_virt(UINT64 p);
+#define CONV_PTR(p) phys_to_virt((UINT64)(p))
 
 #define STOP() for(;;)
 

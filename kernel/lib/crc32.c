@@ -7,7 +7,7 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-//#define RUNTIME_CRC32
+#define RUNTIME_CRC32
 
 #ifndef RUNTIME_CRC32
 static const uint32_t crc32tab[256] = {

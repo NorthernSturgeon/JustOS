@@ -19,8 +19,13 @@ extern "C" {
 #define EFI_BAD_POINTER 0xFBFBFBFBFBFBFBFB
 #define memmask         0xFFFF800000000000ull
 
-#define phys_to_virt(ptr) ((void*)((uint64_t)(ptr)|memmask))
-#define virt_to_phys(ptr) ((void*)((uint64_t)(ptr)&~memmask))
+typedef struct {
+	uint64_t key;
+	uint64_t value;
+} KASLREntry;
+
+extern void* phys_to_virt(void* ptr);
+extern void* virt_to_phys(void* ptr);
  
 #ifndef __E820_H__
 #define __E820_H__

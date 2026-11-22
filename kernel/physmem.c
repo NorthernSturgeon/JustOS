@@ -26,6 +26,32 @@ __export gorl_t gorl;
 __export e820_entry_t *e820;
 __export size_t e820_len;
 
+static uint64_t kaslr_binsearch(KASLREntry *array, uint64_t start){
+	int64_t l = -1, r = (int64_t)boot_info->kaslr_len;
+
+	while (r - l > 1){
+		int64_t m = (r + l) / 2;
+		if (array[m].key <= start) l = m;
+		else r = m;
+	}
+
+	return (uint64_t)r;
+}
+
+__export void* phys_to_virt(void *ptr){
+	uint64_t p = (uint64_t)ptr;
+	if ((int64_t)p < 0) return (void*)p;
+	size_t idx = kaslr_binsearch(boot_info->kaslr_p2v, p)-1;
+	return (void*)(boot_info->kaslr_p2v[idx].value + (p - boot_info->kaslr_p2v[idx].key));
+}
+
+__export void* virt_to_phys(void *ptr){
+	uint64_t p = (uint64_t)ptr;
+	if ((int64_t)p >= 0) return (void*)p;
+	size_t idx = kaslr_binsearch(boot_info->kaslr_v2p, p)-1;
+	return (void*)(boot_info->kaslr_v2p[idx].value + (p - boot_info->kaslr_v2p[idx].key));
+}
+
 // static size_t to_pages(size_t bytes){
 // 	return (bytes>>12) + (bytes&0xfff ? 1 : 0);
 // }
@@ -321,5 +347,5 @@ void init_mm(){
 	mark_busy(virt_to_phys(boot_info->stack), boot_info->stack_size); // kernel stack
 	if (boot_info->splash) mark_busy(virt_to_phys(boot_info->splash), round_to(boot_info->splash_size, 4096));
 
-	init_malloc(virt_to_phys(gorl.list[gorl.lenght-1]));
+	init_malloc(virt_to_phys((void*)gorl.list[gorl.lenght-1]));
 }

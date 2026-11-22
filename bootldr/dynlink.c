@@ -12,6 +12,7 @@
  */
 
 #include "bootloader.h"
+#include "kaslr.h"
 #include "ldrerr.h"
 #include "hashtab.h"
 #include "dynlink.h"
@@ -73,9 +74,14 @@ static libid_weakptr get_file(hashtab_t *const ctx, char* path){
 		}
 	}
 
+	Print(L"kaslr_add: %p %p \n", (uint64_t)nl.image, (uint64_t)nl.image + (TO_PAGES(nl.imagesize)<<12));
+	kaslr_add((uint64_t)nl.image);
+	kaslr_add((uint64_t)nl.image + (TO_PAGES(nl.imagesize)<<12));
+
 	nl.dynamic = get_dyn(nl.image);
 	if (!nl.dynamic) goto fail;
 
+	// TODO: aliasing refactor
 	nl.dynsym = off2ptr(nl.image,get_dynent(nl.dynamic, DT_SYMTAB));
 	nl.dynstr = off2ptr(nl.image,get_dynent(nl.dynamic, DT_STRTAB));
 	Elf64_Shdr *ds = get_section_by_name(nl.image, ".dynsym");
@@ -168,7 +174,7 @@ static void resolve(hashtab_t *const ctx, libid_t *lib){
 				//Print(L"NONE\n");
 				break;
 			case R_X86_64_DTPMOD64:
-				Print(L"R_X86_64_DTPMOD64@%p <- %p\n", got_entry, CONV_PTR(lib->image + 0x1000));
+				Print(L"R_X86_64_DTPMOD64@%p <- %llx\n", got_entry, CONV_PTR(lib->image + 0x1000));
 				*(uint64_t*)got_entry = (uint64_t)CONV_PTR(lib->image + 0x1000);
 				break;
 			default:

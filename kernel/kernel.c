@@ -88,7 +88,11 @@ void kmain(){
 	printf("VRAM  : %p\n", boot_info->vram);
 	printf("VRAMsz: %u\n", boot_info->vram_size);
 	printf("videoformat: %ux%u %u\n", (uint64_t)boot_info->width, (uint64_t)boot_info->height, (uint64_t)boot_info->format);
-/*
+
+	printf("V to P: %p\n", boot_info->kaslr_v2p);
+	printf("P to V: %p\n", boot_info->kaslr_p2v);
+	printf("VPsize: %u\n", boot_info->kaslr_len);
+	/*
 	set_color(COLOR_GRAY, COLOR_BLACK);
 	printf("base             | lenght           | type | attr\n");
 	for(size_t i=0; i < boot_info->mmap_len; i++){

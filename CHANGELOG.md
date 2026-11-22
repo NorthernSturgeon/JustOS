@@ -10,12 +10,12 @@
 ***
 
 ## [v0.0.8] / NET: N/A
-- [ ] Foundation for KASLR support
+- [x] Foundation for KASLR support
 - [x] Optimization of ***strlen***
 - [ ] Implementation of ***aligned_malloc***, ***realloc***
 - [ ] С++ support
 - [ ] Approximate videomode setup
-- [ ] Correct processing of weak bindings
+- [x] Correct processing of weak bindings
 - [x] New place for the *boot_info*
 - [x] *`bootloader.h`* - file for the main definitions
 

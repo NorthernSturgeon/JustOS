@@ -8,6 +8,14 @@
  */
 #include <immintrin.h>
 
+#ifdef NOVECTOR
+size_t strlen(const char *str){
+	size_t i = 0;
+	while (str[i]) i++;
+	return i;
+}
+#else
+
 #define LAZY_ALIGN 16
 
 size_t strlen(const char *str){
@@ -55,3 +63,4 @@ size_t strlen(const char *str){
 		str += 16;
 	}
 }
+#endif
