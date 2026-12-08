@@ -7,13 +7,13 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "lib/arena.h"
-#include "lib/memory.h"
-#include "lib/string.h"
-#include "tls.h"
-#include "physmem.h"
+#include "jklib/arena.h"
+#include "jklib/memory.h"
+#include "jklib/string.h"
+#include "kernel/tls.h"
+#include "kernel/physmem.h"
 #include <stdatomic.h>
-#include "lib/log.h"
+#include "jklib/log.h"
 
 //from lib/memory.c
 extern uint64_t *size_table;

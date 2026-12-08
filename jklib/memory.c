@@ -7,12 +7,12 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "physmem.h"
-#include "lib/arena.h"
-#include "lib/console.h"
-#include "lib/crc32.h"
-#include "lib/string.h"
-#include "lib/log.h"
+#include "kernel/physmem.h"
+#include "jklib/arena.h"
+#include "jklib/console.h"
+#include "jklib/crc32.h"
+#include "jklib/string.h"
+#include "jklib/log.h"
 
 static size_t to_pages(size_t bytes){
 	return (bytes>>12) + (bytes&0xfff ? 1 : 0);

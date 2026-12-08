@@ -7,14 +7,14 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "lib/console.h"
-#include "lib/crc32.h"
-#include "lib/memory.h"
-#include "boot.h"
-#include "video.h"
-#include "register.h"
-#include "tls.h"
-#include "interrupts.h"
+#include "jklib/console.h"
+#include "jklib/crc32.h"
+#include "jklib/memory.h"
+#include "kernel/boot.h"
+#include "kernel/video.h"
+#include "kernel/register.h"
+#include "kernel/tls.h"
+#include "kernel/interrupts.h"
 
 extern void asm_hlt(void);
 

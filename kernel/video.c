@@ -7,8 +7,8 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "lib/font.h"
-#include "video.h"
+#include "jklib/font.h"
+#include "kernel/video.h"
 
 typedef enum {
 	PixelRedGreenBlueReserved8BitPerColor,

@@ -7,9 +7,9 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "interrupts.h"
-#include "lib/console.h"
-#include "register.h"
+#include "kernel/interrupts.h"
+#include "jklib/console.h"
+#include "kernel/register.h"
 
 idtr_t idtr __attribute__((aligned(16)));
 

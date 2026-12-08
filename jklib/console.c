@@ -8,10 +8,10 @@
  */
 
 #include <stdarg.h>
-#include "lib/font.h"
-#include "video.h"
-#include "lib/console.h"
-#include "lib/string.h"
+#include "jklib/font.h"
+#include "kernel/video.h"
+#include "jklib/console.h"
+#include "jklib/string.h"
 
 static uint8_t column_width = 60;
 

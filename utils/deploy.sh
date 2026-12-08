@@ -1,8 +1,8 @@
 #!/bin/sh
 
-source '../local.env'
+source 'local.env'
 
-wants="bootldr/out/bootx64.efi kernel/out/kernel.elf kernel/out/klibc.so"
+wants="bootldr/out/bootx64.efi build/kernel.elf build/jklibc.so"
 
 data=($wants)
 

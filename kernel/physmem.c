@@ -10,14 +10,14 @@
 #include <alloca.h>
 #include <stdatomic.h>
 
-#include "lib/string.h"
-#include "lib/atomic.h"
-#include "lib/console.h"
-#include "lib/memory.h"
+#include "jklib/string.h"
+#include "jklib/atomic.h"
+#include "jklib/console.h"
+#include "jklib/memory.h"
 
-#include "physmem.h"
-#include "boot.h"
-#include "interrupts.h"
+#include "kernel/physmem.h"
+#include "kernel/boot.h"
+#include "kernel/interrupts.h"
 
 extern void init_malloc(void* max_address);
 

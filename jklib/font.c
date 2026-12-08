@@ -7,7 +7,7 @@
 	file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-#include "lib/font_table.h"
+#include "jklib/font_table.h"
 
 uint8_t* get_symbol_by_id(uint8_t sym_id){
 	for (size_t i = 0; i < font_offset_table_size; i++){

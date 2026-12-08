@@ -10,7 +10,7 @@
 #ifndef __BOOTINFO_H__
 #define __BOOTINFO_H__
 
-#include "physmem.h"
+#include "kernel/physmem.h"
 
 typedef struct __packed{
 	char* name;

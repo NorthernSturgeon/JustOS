@@ -11,7 +11,7 @@
 
 ## [v0.0.8] / NET: N/A
 ### Important
-- [ ] Improved folders stucture
+- [x] Improved folders stucture
 - [x] Clang support for kernel
 - [x] Enforced C23 standard for kernel
 ### Added

@@ -1,4 +1,5 @@
 **/out/**
+**/build/**
 stash
 stash/**
 **/*.sh

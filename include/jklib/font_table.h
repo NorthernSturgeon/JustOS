@@ -10,8 +10,6 @@
 #ifndef __FONT_TABLE_H__
 #define __FONT_TABLE_H__
 
-#include "font.h"
-
 static uint8_t zero[13] = {
 0b00111000,
 0b01000100,

@@ -1,7 +1,7 @@
 #ifndef __LOG_H__
 #define __LOG_H__
 
-#include "lib/console.h"
+#include "jklib/console.h"
 
 #define LOGLEVEL_DEBUG 5
 #define LOGLEVEL_INFO  4
