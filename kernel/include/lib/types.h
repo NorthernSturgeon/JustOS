@@ -16,31 +16,27 @@
 
 #define asm __asm__
 
+typedef uint8_t* voidptr; ///< do not use
+
 #define __export __attribute__((visibility("default")))
 #define __always_inline __attribute__((always_inline))
 #define __noinline __attribute__((noinline))
 #define __packed __attribute__((__packed__))
 #define __naked __attribute__((naked))
+#define __pure_fn  __attribute__((pure))
+#define __purest_fn  __attribute__((const))
+
+#ifndef __clang__
+#define __novector __attribute__((optimize("no-tree-vectorize")))
+#else
+#define __novector __attribute__((target("no-sse,no-sse2")))
+#endif
 
 #define PAGE_SIZE 4096
 
 #define OPT_BARRIER() asm volatile ("" ::: "memory")
 
-#if defined(LOG_DEBUG)
-
-#define log_debug(...) printf(__VA_ARGS__)
-#define log_warn(...) printf(__VA_ARGS__)
-
-#elif defined(LOG_WARN)
-
-#define log_debug(...)
-#define log_warn(...) printf(__VA_ARGS__)
-
-#else
-
-#define log_debug(...)
-#define log_warn(...)
-
-#endif
+#define UNSAFE_MIN(__a, __b) ((__a) < (__b) ? (__a) : (__b))
+#define UNSAFE_MAX(__a, __b) ((__a) > (__b) ? (__a) : (__b))
 
 #endif

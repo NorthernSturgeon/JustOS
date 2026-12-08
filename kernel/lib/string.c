@@ -9,7 +9,7 @@
 #include <immintrin.h>
 
 #ifdef NOVECTOR
-size_t strlen(const char *str){
+__export __novector size_t strlen(const char *str){
 	size_t i = 0;
 	while (str[i]) i++;
 	return i;
@@ -18,7 +18,7 @@ size_t strlen(const char *str){
 
 #define LAZY_ALIGN 16
 
-size_t strlen(const char *str){
+__export size_t strlen(const char *str){
 	size_t len = 0;
 
 	uint16_t lazy = ((uintptr_t)str) & 0xFFF;

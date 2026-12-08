@@ -24,8 +24,8 @@ typedef struct {
 	uint64_t value;
 } KASLREntry;
 
-extern void* phys_to_virt(void* ptr);
-extern void* virt_to_phys(void* ptr);
+extern void* phys_to_virt(void* ptr) __pure_fn;
+extern void* virt_to_phys(void* ptr) __pure_fn;
  
 #ifndef __E820_H__
 #define __E820_H__

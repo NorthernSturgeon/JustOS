@@ -13,7 +13,7 @@
 #include "tls.h"
 #include "physmem.h"
 #include <stdatomic.h>
-#include "lib/console.h"
+#include "lib/log.h"
 
 //from lib/memory.c
 extern uint64_t *size_table;
@@ -111,7 +111,7 @@ static void mark_free(AllocatorArena *arena, alist_t start, alist_t end){
 	}
 
 	arena->flags = 1;
-};
+}
 
 /*
 static void mark_busy(AllocatorArena *arena, alist_t start, alist_t end){
@@ -177,7 +177,7 @@ static AllocatorArena* create_arena(){
 	new_arena->flags = 0;
 
 	for (size_t i = 0; i < ARENA_SIZE; i += PAGE_SIZE){
-		size_table[ST_IDX(((void*)new_arena) + i)] = (uint64_t)new_arena;
+		size_table[ST_IDX(((voidptr)new_arena) + i)] = (uint64_t)new_arena;
 	}
 
 	OPT_BARRIER();
@@ -204,7 +204,7 @@ static void destroy_arena(AllocatorArena* arena, AllocatorArena* prev){
 	OPT_BARRIER();
 
 	for (size_t i = 0; i < ARENA_SIZE; i += PAGE_SIZE){
-		size_table[ST_IDX(((void*)arena) + i)] = 0;
+		size_table[ST_IDX(((voidptr)arena) + i)] = 0;
 	}
 
 	free_pages(virt_to_phys(arena), ARENA_SIZE/PAGE_SIZE);
@@ -225,9 +225,9 @@ static AllocatorArena** merge(AllocatorArena* left, AllocatorArena* right, Alloc
 	
 	*target = left ? left : right;
 
-    while (*target) {
-        target = &((*target)->next);
-    }
+	while (*target) {
+		target = &((*target)->next);
+	}
 
 	return target;
 }
@@ -323,7 +323,7 @@ static bool recalc_and_check(){
 static void aalloc_gc(){
 	log_debug("aalloc_gc(): ");
 	size_t *val = NULL, *prev = (size_t*)&cpu_pending;//, counter = 0;
-	val = (size_t*)atomic_exchange_explicit(prev, (size_t)val, __ATOMIC_ACQUIRE);
+	val = (size_t*)__atomic_exchange_n(prev, (size_t)val, __ATOMIC_ACQUIRE);
 	AllocatorArena *arena;
 	
 	if (val){
@@ -339,7 +339,7 @@ static void aalloc_gc(){
 		// sort arenas
 		if (recalc_and_check()) sort_and_update();
 	}
-	log_debug("freed %u entries\n", counter);
+	//log_debug("freed %u entries\n", counter);
 }
 
 void* arena_allocate(size_t size){
@@ -404,8 +404,8 @@ found:
 		goto retry;
 	}
 
-	current->list[best+1] -= size;
-	size_t* ptr = (void*)current + current->list[best+1]*ARENA_RESOLUTION;
+	size_t* ptr = (size_t*)((voidptr)current + current->list[best]*ARENA_RESOLUTION);
+	current->list[best] += size;
 
 	if (best == imax1) {
 		current->max_free_size = (bestsize - size < max2) ? max2 : bestsize - size;
@@ -426,9 +426,99 @@ void arena_free(AllocatorArena *arena, void* ptr){
 	ptr = (void*)(((uint64_t)ptr) - 16); // ptr is void*
 	// log_debug("arena_free(): arena %p offset %u\n", arena, (void*)ptr - (void*)arena);
 
-	size_t *val = atomic_load_explicit(arena->pending, __ATOMIC_RELAXED);
+	size_t *val = __atomic_load_n(arena->pending, __ATOMIC_RELAXED);
 
 	do{
 		*(size_t*)ptr = (size_t)val;
-	} while (atomic_compare_exchange_weak_explicit(arena->pending, &val, ptr, __ATOMIC_RELEASE, __ATOMIC_RELAXED));
+	} while (__atomic_compare_exchange_n(arena->pending, &val, ptr, 1, __ATOMIC_RELEASE, __ATOMIC_RELAXED));
+}
+
+void* arena_try_reallocate(AllocatorArena *arena, void* ptr, size_t size){
+	size_t old_size = arena_sizeofblock(ptr);
+	size = size ? ((round_to(size, ARENA_RESOLUTION) + ARENA_RESOLUTION) / ARENA_RESOLUTION) : 0;
+	if (size == old_size) return ptr;
+
+	size_t new_end = ((uint8_t*)ptr - (uint8_t*)arena)/ARENA_RESOLUTION + size - 1;
+	if (new_end >= NEW_ARENA_EOL) return NULL;
+
+	preempt_disable();
+	if (arena->pending == &cpu_pending) {
+		alist_t old_end = ((uint8_t*)ptr - (uint8_t*)arena)/ARENA_RESOLUTION + old_size - 1;
+		// our arena - our rules
+		arena_sizeofblock(ptr) = size;
+		if (size < old_size){
+			mark_free(arena, new_end, old_end);
+		} else {
+			uint64_t ei = upperbound(arena, old_end, -1)-1;
+
+			if (ei&1 || arena->list[ei+1] < old_end + (size - old_size)){
+				ptr = NULL;
+			} else {
+				arena->list[ei] += (size - old_size);
+				arena->flags = 1;
+			}
+		}
+	} else {
+		// arena of foreign cpu
+		preempt_enable();
+		if (size > old_size){
+			return NULL;
+		} else {
+			arena_sizeofblock(ptr) = size;
+
+			size_t *dummy_block = (size_t*)((voidptr)ptr + old_size*ARENA_RESOLUTION);
+			*dummy_block = 0;
+			*++dummy_block = old_size - size;
+			arena_free(arena, ++dummy_block);
+			return ptr;
+		}
+	}
+
+	preempt_enable();
+	return ptr;
+}
+
+/*
+	requires alignment > ARENA_RESOLUTION
+	requires alignment % ARENA_RESOLUTION == 0
+	requires size > 0
+*/
+void* arena_aligned_allocate(size_t alignment, size_t size){
+	size = round_to(size, ARENA_RESOLUTION);
+
+	uintptr_t ptr_orig = (uintptr_t)arena_allocate(alignment + size);
+	if (!ptr_orig) return NULL;
+
+	AllocatorArena *arena = (AllocatorArena*)size_table[ST_IDX((void*)ptr_orig)];
+
+	uintptr_t left = 0;
+	if (ptr_orig % alignment != 0) {
+		left = alignment - (ptr_orig % alignment);
+	}
+
+	uintptr_t ptr_aligned = ptr_orig + left;
+	size_t *orig_hdr = (size_t*)ptr_orig - 2;
+
+	if (left > 0) {
+		size_t *aligned_hdr = (size_t*)ptr_aligned - 2;
+		aligned_hdr[0] = 0;
+		aligned_hdr[1] = size / ARENA_RESOLUTION + 1;
+
+		orig_hdr[1] = left / ARENA_RESOLUTION;
+
+		arena_try_reallocate(arena, (void*)ptr_orig, 0);
+	} else {
+		orig_hdr[1] = size / ARENA_RESOLUTION + 1;
+	}
+
+	uintptr_t right_space = alignment - left;
+	if (right_space > 0) {
+		size_t *right_hdr = (size_t*)(ptr_aligned + size);
+		right_hdr[0] = 0;
+		right_hdr[1] = right_space / ARENA_RESOLUTION;
+
+		arena_try_reallocate(arena, (void*)(right_hdr + 2), 0);
+	}
+
+	return (void*)ptr_aligned;
 }

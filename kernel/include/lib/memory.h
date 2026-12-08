@@ -10,9 +10,13 @@
 #ifndef __MEMORY_H__
 #define __MEMORY_H__
 
-extern void* malloc(size_t size);
 extern void free(void* ptr);
+extern void* malloc(size_t size);
+extern void* calloc(size_t num, size_t size);
+extern void* realloc(void* ptr, size_t size);
+extern void* aligned_alloc(size_t alignment, size_t size);
+extern void* aligned_realloc(void* ptr, size_t alignment, size_t size);
 
-extern uint64_t round_to(uint64_t n, uint64_t k);
+extern uint64_t round_to(uint64_t n, uint64_t k) __purest_fn;
 
 #endif

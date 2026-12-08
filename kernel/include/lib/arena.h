@@ -42,4 +42,10 @@ extern void* arena_allocate(size_t size);
 //extern void arena_gc(AllocatorArena *arena);
 extern void arena_free(AllocatorArena *arena, void* ptr);
 
+extern void* arena_try_reallocate(AllocatorArena *arena, void* ptr, size_t size);
+extern void* arena_aligned_allocate(size_t alignment, size_t size);
+
+// size of block (metadata included)
+#define arena_sizeofblock(ptr) (*(((size_t*)(ptr))-1))
+
 #endif

@@ -11,6 +11,6 @@
 #define __CRC32_H__
 
 extern __attribute__((weak)) void init_crc32();
-extern uint32_t crc32(const uint8_t *buf, size_t len);
+extern uint32_t crc32(const uint8_t *buf, size_t len) __pure_fn;
 
 #endif

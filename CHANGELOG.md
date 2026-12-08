@@ -5,20 +5,29 @@
 ***
 
 ## [Unversioned] / NET: N/A
-- ACPI support
+- Scheduler
 
 ***
 
 ## [v0.0.8] / NET: N/A
-- [x] Foundation for KASLR support
-- [x] Optimization of ***strlen***
-- [ ] Implementation of ***aligned_malloc***, ***realloc***
+### Important
+- [ ] Improved folders stucture
+- [x] Clang support for kernel
+- [x] Enforced C23 standard for kernel
+### Added
 - [ ] С++ support
+- [ ] ACPI library
+- [x] *`lib/log.h`* - logging in kernel
+- [x] Foundation for KASLR support
+- [x] Implementation of ***realloc***, ***aligned_alloc***, ***aligned_realloc***
+- [ ] Interrupts API
 - [x] Approximate videomode setup
 - [x] Correct processing of weak bindings
-- [x] New place for the *boot_info*
 - [x] *`bootloader.h`* - file for the main definitions
 - [x] Comments in BCF
+### Modifed
+- [x] Optimization of ***strlen***
+- [x] New place for the *boot_info*
 
 ***
 

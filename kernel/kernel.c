@@ -134,7 +134,7 @@ void kmain(){
 	}
 	set_color(COLOR_WHITE, COLOR_BLACK);
 
-	idtr.base = phys_to_virt(allocate_pages(1));
+	idtr.base = aligned_alloc(PAGE_SIZE, PAGE_SIZE);
 	idtr.limit = 4095;
 	for (uint16_t i = 0; i < 256; i++){
 		fill_idt(&idtr.base[i], (uint64_t)isr_start + i*7, 0x8, 0, INT_TYPE_INTERRUPT);
@@ -144,7 +144,7 @@ void kmain(){
 	printf("IDT loaded! \n");
 	enable_irq();
 	printf("Interrupts! \n");
-	asm volatile ("int $255 \n\t" ::: "memory");
+	asm volatile ("int $254 \n\t" ::: "memory");
 
 	uint64_t gsbase;
 	rdmsr(IA32_GS_BASE, gsbase);

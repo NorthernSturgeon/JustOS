@@ -91,7 +91,7 @@ void init_crc32(){
 }
 #endif
 
-uint32_t crc32(const uint8_t *buf, size_t len){
+__export uint32_t crc32(const uint8_t *buf, size_t len){
 	uint32_t crc = 0xFFFFFFFF;
 	while (len--) crc = (crc >> 8) ^ crc32tab[(crc ^ *buf++) & 0xFF];
 	return crc ^ 0xFFFFFFFF;

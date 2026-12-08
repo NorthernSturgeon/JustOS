@@ -154,7 +154,7 @@ void mark_free(void* ptr, size_t size){
 
 	rwlock_unlock(&gorl.rwlock);
 	if (irq_state) enable_irq();
-};
+}
 
 //size in bytes
 void mark_busy(void* ptr, size_t size){
@@ -209,7 +209,7 @@ void mark_busy(void* ptr, size_t size){
 
 	rwlock_unlock(&gorl.rwlock);
 	if (irq_state) enable_irq();
-};
+}
 
 typedef struct __packed{
 	uint64_t key:48;
@@ -251,7 +251,7 @@ __export void* allocate_pages(size_t size){
 	for (size_t i = 0; i < gorl.lenght; i += 2){
 		heapq[i/2].value = i;
 		heapq[i/2].key = 
-			atomic_load_explicit(&gorl.list[i+1], __ATOMIC_RELAXED) - atomic_load_explicit(&gorl.list[i], __ATOMIC_RELAXED);
+			__atomic_load_n(&gorl.list[i+1], __ATOMIC_RELAXED) - __atomic_load_n(&gorl.list[i], __ATOMIC_RELAXED);
 	}
 
 	for(size_t i = heap_size/2; i > 0;){
@@ -261,9 +261,9 @@ __export void* allocate_pages(size_t size){
 	while (heap_size){
 		size_t i = get_min(heapq, &heap_size);
 		do {
-			result = atomic_load(&gorl.list[i]);
-			if (atomic_load(&gorl.list[i+1]) < result+size) goto next;
-		} while(!atomic_compare_exchange_weak(&gorl.list[i], &result, result+size));
+			result = __atomic_load_n(&gorl.list[i], __ATOMIC_SEQ_CST);
+			if (__atomic_load_n(&gorl.list[i+1], __ATOMIC_SEQ_CST) < result+size) goto next;
+		} while(!__atomic_compare_exchange_n(&gorl.list[i], &result, result+size, 1, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST));
 		goto exit;
 		next:
 	}
@@ -281,8 +281,14 @@ __export void free_pages(void* ptr, size_t size){
 	for (size_t i = 0; i < gorl.lenght; i += 2){
 		uint64_t lower = (uint64_t)ptr;
 		uint64_t upper = lower + size;
-		if((atomic_load(&gorl.list[i+1]) == lower && atomic_compare_exchange_strong(&gorl.list[i+1], &lower, upper)) \
-		|| (atomic_load(&gorl.list[i]) == upper && atomic_compare_exchange_strong(&gorl.list[i], &upper, (uint64_t)ptr))) goto success;
+		if((
+			__atomic_load_n(&gorl.list[i+1], __ATOMIC_SEQ_CST) == lower && 
+			__atomic_compare_exchange_n(&gorl.list[i+1], &lower, upper, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)
+		) || (
+			__atomic_load_n(&gorl.list[i], __ATOMIC_SEQ_CST) == upper && 
+			__atomic_compare_exchange_n(&gorl.list[i], &upper, (uint64_t)ptr, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)
+		)) 
+			goto success;
 	}
 // end of list reached - region in middle
 	rwlock_dec(&gorl.rwlock);

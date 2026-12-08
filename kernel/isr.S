@@ -35,6 +35,7 @@ isr_common_stub:
 	push %r11
 
 	# extract int vector
+	xor %edi, %edi # <-- clang fix
 	movb 72(%rsp), %dil
 
 	# get pointer to stack at int

@@ -9,6 +9,8 @@
 
 include ../local.env
 
+CC := clang
+
 LIBC_SOURCES := lib/mem.S lib/atomic.S lib/memory.c \
 				lib/console.c lib/font.c lib/arena.c \
 				lib/string.c lib/crc32.c 
@@ -17,10 +19,10 @@ KERNEL_SOURCES := header.S kernel.c isr.S video.c \
 				physmem.c isr_id.S interrupts.c
 
 CFLAGS := -c -I include -nostdlib -ffreestanding -fPIC \
-	-fomit-frame-pointer -fno-stack-protector\
+	-fomit-frame-pointer -fno-stack-protector \
 	-Wall -Wextra -Werror -fno-plt -ftree-vectorize \
 	-fno-asynchronous-unwind-tables -include lib/types.h \
-	-march=x86-64 -std=c17 -fno-strict-aliasing -mstackrealign \
+	-march=x86-64 -std=c23 -fno-strict-aliasing -mstackrealign \
 	-O2 -mcmodel=medium -mno-red-zone -fno-semantic-interposition \
 	-ftls-model=local-dynamic
 
@@ -43,13 +45,13 @@ KERNEL_OBJS := $(KERNEL_OBJS:.S=.S.o)
 OC_FLAGS := --remove-section=.hash --remove-section=.gnu.hash
 
 $(OUT_DIR)/lib.%.c.o: lib/%.c
-	@gcc $< $(LIBC_CFLAGS) -o $@
+	@$(CC) $< $(LIBC_CFLAGS) -o $@
 
 $(OUT_DIR)/lib.%.S.o: lib/%.S
 	@as $< -64 -o $@
 
 $(OUT_DIR)/%.c.o: %.c
-	@gcc $< $(KERNEL_CFLAGS) -o $@
+	@$(CC) $< $(KERNEL_CFLAGS) -o $@
 
 $(OUT_DIR)/%.S.o: %.S
 	@as $< -64 -o $@
